@@ -4,8 +4,8 @@
 
 #include <cstring>
 
-// Replace with the MAC address of your other ESP32.
-static uint8_t PEER_MAC[6] = {0x24, 0x6F, 0x28, 0x00, 0x00, 0x00};
+// Charles receiver MAC.
+static uint8_t PEER_MAC[6] = {0xB4, 0x3A, 0x45, 0x80, 0xAA, 0x5C};
 
 constexpr size_t BUTTON_COUNT = 6;
 constexpr uint8_t BUTTON_PINS[BUTTON_COUNT] = {2, 3, 4, 5, 6, 7};
