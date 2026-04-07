@@ -2,17 +2,24 @@
 
 Daryl is an ESP-32 C6 ESP-NOW-linked remote control for Charles.
 
-It has a rotary encoder, encoder push button, and 6 buttons.
+It has a rotary encoder, encoder push button, and 5 buttons.
 
 The encoder triggers left-right movement of Charles.
 
+## Encoder wiring (3-pin)
+- Encoder LEFT pin -> GPIO19
+- Encoder RIGHT pin -> GPIO20
+- Encoder MIDDLE (common) -> GND
+- Encoder push switch (optional) -> GPIO16 and GND (active-low with internal pull-up)
+
 ## Button actions
-- Current hardware transport exposes 6 button bits plus encoder press.
-- Semantic actions are pending final mapping confirmation.
-- Initial candidate action: trigger blink.
-- Initial candidate action: trigger shutdown (eye lid closes).
-- Initial candidate action: trigger automation 1.
-- Initial candidate action: trigger automation 2.
+- Current hardware transport exposes 5 button bits plus encoder press.
+- Current action mapping used by Charles:
+- Button 1 (bit 0): set servo to 0 deg.
+- Button 2 (bit 1): set servo to 45 deg.
+- Button 3 (bit 2): set servo to 90 deg.
+- Button 4 (bit 3): set servo to 135 deg.
+- Button 5 (bit 4): toggle encoder step gain mode on Charles (FAST 13 / SLOW 5).
 
 ## Data contract
 
@@ -38,12 +45,11 @@ Payload layout (`EspNowMessage`):
 
 `buttonsMask` bit mapping (current sender implementation):
 - Bit 0: button on GPIO 2
-- Bit 1: button on GPIO 3
-- Bit 2: button on GPIO 4
-- Bit 3: button on GPIO 5
-- Bit 4: button on GPIO 6
-- Bit 5: button on GPIO 7
-- Bits 6-7: reserved (always 0)
+- Bit 1: button on GPIO 21
+- Bit 2: button on GPIO 22
+- Bit 3: button on GPIO 23
+- Bit 4: button on GPIO 17
+- Bits 5-7: reserved (always 0)
 
 Receiver contract for Charles:
 - Reject packets where `len != 16`.

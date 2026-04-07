@@ -7,11 +7,14 @@
 // Charles receiver MAC.
 static uint8_t PEER_MAC[6] = {0xB4, 0x3A, 0x45, 0x80, 0xAA, 0x5C};
 
-constexpr size_t BUTTON_COUNT = 6;
-constexpr uint8_t BUTTON_PINS[BUTTON_COUNT] = {2, 3, 4, 5, 6, 7};
-constexpr uint8_t ENCODER_A_PIN = 8;
-constexpr uint8_t ENCODER_B_PIN = 9;
-constexpr uint8_t ENCODER_SW_PIN = 10;
+constexpr size_t BUTTON_COUNT = 5;
+constexpr uint8_t BUTTON_PINS[BUTTON_COUNT] = {2, 21, 22, 23, 17};
+// 3-pin encoder wiring: LEFT (A/CLK)=GPIO19, RIGHT (B/DT)=GPIO20,
+// MIDDLE (COMMON)=GND.
+constexpr uint8_t ENCODER_LEFT_PIN = 19;
+constexpr uint8_t ENCODER_RIGHT_PIN = 20;
+// Encoder push switch (optional): wire switch to GPIO16 and GND.
+constexpr int8_t ENCODER_SW_PIN = 16;
 constexpr int8_t ENCODER_DIRECTION_SIGN = 1;
 constexpr int8_t ENCODER_TRANSITIONS_PER_DETENT = 4;
 
@@ -29,8 +32,8 @@ struct __attribute__((packed)) EspNowMessage {
 
 uint32_t gSeq = 0;
 uint32_t gLastSendMs = 0;
-uint8_t gStableButtonState[BUTTON_COUNT] = {1, 1, 1, 1, 1, 1};
-uint8_t gLastRawButtonState[BUTTON_COUNT] = {1, 1, 1, 1, 1, 1};
+uint8_t gStableButtonState[BUTTON_COUNT] = {1, 1, 1, 1, 1};
+uint8_t gLastRawButtonState[BUTTON_COUNT] = {1, 1, 1, 1, 1};
 uint32_t gLastButtonChangeMs[BUTTON_COUNT] = {0};
 uint8_t gPrevEncoderAB = 0;
 int32_t gEncoderPosition = 0;
@@ -39,6 +42,15 @@ int8_t gEncoderTransitionAccum = 0;
 
 static const int8_t ENCODER_TRANSITION_TABLE[16] = {0,  -1, 1, 0, 1, 0, 0,  -1,
                                                     -1, 0,  0, 1, 0, 1, -1, 0};
+
+static uint8_t readEncoderPressed() {
+  if (ENCODER_SW_PIN < 0) {
+    return 0;
+  }
+
+  return static_cast<uint8_t>(
+      digitalRead(static_cast<uint8_t>(ENCODER_SW_PIN)) == LOW);
+}
 
 static void printMac(const uint8_t* mac) {
   char macStr[18];
@@ -100,13 +112,22 @@ static void initInputs() {
     gLastButtonChangeMs[i] = millis();
   }
 
-  pinMode(ENCODER_A_PIN, INPUT_PULLUP);
-  pinMode(ENCODER_B_PIN, INPUT_PULLUP);
-  pinMode(ENCODER_SW_PIN, INPUT_PULLUP);
+  pinMode(ENCODER_LEFT_PIN, INPUT_PULLUP);
+  pinMode(ENCODER_RIGHT_PIN, INPUT_PULLUP);
+  if (ENCODER_SW_PIN >= 0) {
+    pinMode(static_cast<uint8_t>(ENCODER_SW_PIN), INPUT_PULLUP);
+  }
 
-  uint8_t a = static_cast<uint8_t>(digitalRead(ENCODER_A_PIN));
-  uint8_t b = static_cast<uint8_t>(digitalRead(ENCODER_B_PIN));
+  uint8_t a = static_cast<uint8_t>(digitalRead(ENCODER_LEFT_PIN));
+  uint8_t b = static_cast<uint8_t>(digitalRead(ENCODER_RIGHT_PIN));
   gPrevEncoderAB = static_cast<uint8_t>((a << 1) | b);
+
+  Serial.print("Encoder pins L/R=");
+  Serial.print(ENCODER_LEFT_PIN);
+  Serial.print("/");
+  Serial.print(ENCODER_RIGHT_PIN);
+  Serial.print(" initialAB=");
+  Serial.println(gPrevEncoderAB, BIN);
 }
 
 static bool updateButtonsAndEncoder() {
@@ -127,13 +148,20 @@ static bool updateButtonsAndEncoder() {
     }
   }
 
-  uint8_t a = static_cast<uint8_t>(digitalRead(ENCODER_A_PIN));
-  uint8_t b = static_cast<uint8_t>(digitalRead(ENCODER_B_PIN));
+  uint8_t a = static_cast<uint8_t>(digitalRead(ENCODER_LEFT_PIN));
+  uint8_t b = static_cast<uint8_t>(digitalRead(ENCODER_RIGHT_PIN));
   uint8_t currentAB = static_cast<uint8_t>((a << 1) | b);
   uint8_t index = static_cast<uint8_t>((gPrevEncoderAB << 2) | currentAB);
   int8_t step = ENCODER_TRANSITION_TABLE[index];
 
   if (step != 0) {
+    Serial.print("enc ab ");
+    Serial.print(gPrevEncoderAB, BIN);
+    Serial.print("->");
+    Serial.print(currentAB, BIN);
+    Serial.print(" step=");
+    Serial.println(step);
+
     gEncoderTransitionAccum =
         static_cast<int8_t>(gEncoderTransitionAccum + step);
 
@@ -176,7 +204,7 @@ static void sendRemoteState() {
   msg.encoderPosition = gEncoderPosition;
   msg.encoderDelta = gPendingEncoderDelta;
   msg.buttonsMask = buildButtonsMask();
-  msg.encoderPressed = static_cast<uint8_t>(digitalRead(ENCODER_SW_PIN) == LOW);
+  msg.encoderPressed = readEncoderPressed();
 
   esp_err_t result =
       esp_now_send(PEER_MAC, reinterpret_cast<uint8_t*>(&msg), sizeof(msg));
