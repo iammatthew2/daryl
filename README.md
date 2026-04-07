@@ -30,7 +30,7 @@ Wire format:
 - Alignment: packed (no padding bytes)
 - Total payload size: 16 bytes
 - Transport: ESP-NOW unencrypted unicast
-- Send policy: on state change, plus heartbeat every 150 ms
+- Send policy: on state change, plus heartbeat every 1000 ms
 
 Payload layout (`EspNowMessage`):
 
@@ -48,7 +48,7 @@ Payload layout (`EspNowMessage`):
 - Bit 1: button on GPIO 21
 - Bit 2: button on GPIO 22
 - Bit 3: button on GPIO 23
-- Bit 4: button on GPIO 17
+- Bit 4: button on GPIO 5
 - Bits 5-7: reserved (always 0)
 
 Receiver contract for Charles:
@@ -57,7 +57,7 @@ Receiver contract for Charles:
 - Use `encoderDelta` for event-style movement; each unit is one detent step.
 - Use `encoderPosition` for reconciliation/debug.
 - Treat `buttonsMask` and `encoderPressed` as authoritative current state.
-- Consider sender stale if no packet arrives for a chosen timeout (example: 500-1000 ms).
+- Consider sender stale if no packet arrives for a chosen timeout (example: 3000-5000 ms).
 
 Forward-compat guidance:
 - Add a `version` field if payload schema changes are expected.
