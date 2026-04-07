@@ -12,6 +12,8 @@ constexpr uint8_t BUTTON_PINS[BUTTON_COUNT] = {2, 3, 4, 5, 6, 7};
 constexpr uint8_t ENCODER_A_PIN = 8;
 constexpr uint8_t ENCODER_B_PIN = 9;
 constexpr uint8_t ENCODER_SW_PIN = 10;
+constexpr int8_t ENCODER_DIRECTION_SIGN = 1;
+constexpr int8_t ENCODER_TRANSITIONS_PER_DETENT = 4;
 
 constexpr uint32_t SEND_HEARTBEAT_MS = 150;
 constexpr uint32_t BUTTON_DEBOUNCE_MS = 20;
@@ -33,6 +35,7 @@ uint32_t gLastButtonChangeMs[BUTTON_COUNT] = {0};
 uint8_t gPrevEncoderAB = 0;
 int32_t gEncoderPosition = 0;
 int16_t gPendingEncoderDelta = 0;
+int8_t gEncoderTransitionAccum = 0;
 
 static const int8_t ENCODER_TRANSITION_TABLE[16] = {0,  -1, 1, 0, 1, 0, 0,  -1,
                                                     -1, 0,  0, 1, 0, 1, -1, 0};
@@ -131,9 +134,24 @@ static bool updateButtonsAndEncoder() {
   int8_t step = ENCODER_TRANSITION_TABLE[index];
 
   if (step != 0) {
-    gEncoderPosition += step;
-    gPendingEncoderDelta += step;
-    changed = true;
+    gEncoderTransitionAccum =
+        static_cast<int8_t>(gEncoderTransitionAccum + step);
+
+    while (gEncoderTransitionAccum >= ENCODER_TRANSITIONS_PER_DETENT) {
+      gEncoderTransitionAccum = static_cast<int8_t>(
+          gEncoderTransitionAccum - ENCODER_TRANSITIONS_PER_DETENT);
+      gEncoderPosition += ENCODER_DIRECTION_SIGN;
+      gPendingEncoderDelta += ENCODER_DIRECTION_SIGN;
+      changed = true;
+    }
+
+    while (gEncoderTransitionAccum <= -ENCODER_TRANSITIONS_PER_DETENT) {
+      gEncoderTransitionAccum = static_cast<int8_t>(
+          gEncoderTransitionAccum + ENCODER_TRANSITIONS_PER_DETENT);
+      gEncoderPosition -= ENCODER_DIRECTION_SIGN;
+      gPendingEncoderDelta -= ENCODER_DIRECTION_SIGN;
+      changed = true;
+    }
   }
 
   gPrevEncoderAB = currentAB;
