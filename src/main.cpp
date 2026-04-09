@@ -8,13 +8,13 @@
 static uint8_t PEER_MAC[6] = {0xB4, 0x3A, 0x45, 0x80, 0xAA, 0x5C};
 
 constexpr size_t BUTTON_COUNT = 5;
-constexpr uint8_t BUTTON_PINS[BUTTON_COUNT] = {2, 21, 22, 23, 5};
+constexpr uint8_t BUTTON_PINS[BUTTON_COUNT] = {2, 21, 22, 23, 16};
 // 3-pin encoder wiring: LEFT (A/CLK)=GPIO19, RIGHT (B/DT)=GPIO20,
 // MIDDLE (COMMON)=GND.
 constexpr uint8_t ENCODER_LEFT_PIN = 19;
 constexpr uint8_t ENCODER_RIGHT_PIN = 20;
-// Encoder push switch (optional): wire switch to GPIO16 and GND.
-constexpr int8_t ENCODER_SW_PIN = 16;
+// Encoder push switch is disabled in this build.
+constexpr int8_t ENCODER_SW_PIN = -1;
 constexpr int8_t ENCODER_DIRECTION_SIGN = 1;
 constexpr int8_t ENCODER_TRANSITIONS_PER_DETENT = 4;
 

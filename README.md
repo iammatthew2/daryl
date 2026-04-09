@@ -2,7 +2,7 @@
 
 Daryl is an ESP-32 C6 ESP-NOW-linked remote control for Charles.
 
-It has a rotary encoder, encoder push button, and 5 buttons.
+It has a rotary encoder and 5 buttons.
 
 The encoder triggers left-right movement of Charles.
 
@@ -10,7 +10,7 @@ The encoder triggers left-right movement of Charles.
 - Encoder LEFT pin -> GPIO19
 - Encoder RIGHT pin -> GPIO20
 - Encoder MIDDLE (common) -> GND
-- Encoder push switch (optional) -> GPIO16 and GND (active-low with internal pull-up)
+- Encoder push switch: disabled in current wiring/firmware
 
 ## Button actions
 - Current hardware transport exposes 5 button bits plus encoder press.
@@ -41,14 +41,14 @@ Payload layout (`EspNowMessage`):
 | 8      | 4    | int32_t  | encoderPosition   | Absolute encoder count (signed). |
 | 12     | 2    | int16_t  | encoderDelta      | Delta in detent steps since previous send. |
 | 14     | 1    | uint8_t  | buttonsMask       | Bitmask of pressed buttons (active high in mask). |
-| 15     | 1    | uint8_t  | encoderPressed    | 1 when encoder switch is pressed, else 0. |
+| 15     | 1    | uint8_t  | encoderPressed    | Always 0 in current wiring/firmware. |
 
 `buttonsMask` bit mapping (current sender implementation):
 - Bit 0: button on GPIO 2
 - Bit 1: button on GPIO 21
 - Bit 2: button on GPIO 22
 - Bit 3: button on GPIO 23
-- Bit 4: button on GPIO 5
+- Bit 4: button on GPIO 16
 - Bits 5-7: reserved (always 0)
 
 Receiver contract for Charles:
