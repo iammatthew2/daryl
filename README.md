@@ -1,10 +1,14 @@
 # Daryl
 
-Daryl is an ESP-32 C6 ESP-NOW-linked remote control for Charles.
+Daryl is an ESP-32 C6 ESP-NOW-linked remote control for a client, Charles with a rotary encoder and 5 buttons.
 
-It has a rotary encoder and 5 buttons.
 
-The encoder triggers left-right movement of Charles.
+## hardwware
+- [Studio XIAO ESP32C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/)
+- [Rotary encoder](https://www.adafruit.com/product/377)
+- [Proto board](https://www.adafruit.com/product/5588)
+- [Tiny buttons](https://www.adafruit.com/product/3983)
+
 
 ## Encoder wiring (3-pin)
 - Encoder LEFT pin -> GPIO19
@@ -13,13 +17,9 @@ The encoder triggers left-right movement of Charles.
 - Encoder push switch: disabled in current wiring/firmware
 
 ## Button actions
-- Current hardware transport exposes 5 button bits plus encoder press.
-- Current action mapping used by Charles:
-- Button 1 (bit 0): set servo to 0 deg.
-- Button 2 (bit 1): set servo to 45 deg.
-- Button 3 (bit 2): set servo to 90 deg.
-- Button 4 (bit 3): set servo to 135 deg.
-- Button 5 (bit 4): toggle encoder step gain mode on Charles (FAST 13 / SLOW 5).
+- The hardware transport exposes 5 button bits (bits 0-4) and an encoder press.
+- Daryl publishes input state (bits and encoder values).
+- The client defines what each bit means at runtime.
 
 ## Data contract
 
@@ -31,6 +31,13 @@ Wire format:
 - Total payload size: 16 bytes
 - Transport: ESP-NOW unencrypted unicast
 - Send policy: on state change, plus heartbeat every 1000 ms
+- Sleep warning: a packet with `buttonsMask=0xFF` is sent 5 seconds before deep sleep
+
+## Power management
+
+Daryl enters deep sleep after 60 seconds of no button press or encoder movement.
+A sleep-warning packet (`buttonsMask=0xFF`) is sent at 55 seconds idle.
+Only the GPIO 2 button (bit 0) wakes from deep sleep; the chip reboots on wake.
 
 Payload layout (`EspNowMessage`):
 
@@ -43,13 +50,13 @@ Payload layout (`EspNowMessage`):
 | 14     | 1    | uint8_t  | buttonsMask       | Bitmask of pressed buttons (active high in mask). |
 | 15     | 1    | uint8_t  | encoderPressed    | Always 0 in current wiring/firmware. |
 
-`buttonsMask` bit mapping (current sender implementation):
+`buttonsMask` bit mapping:
 - Bit 0: button on GPIO 2
 - Bit 1: button on GPIO 21
 - Bit 2: button on GPIO 22
 - Bit 3: button on GPIO 23
 - Bit 4: button on GPIO 16
-- Bits 5-7: reserved (always 0)
+- Bits 5-7: always 0
 
 Receiver contract for Charles:
 - Reject packets where `len != 16`.
@@ -58,10 +65,3 @@ Receiver contract for Charles:
 - Use `encoderPosition` for reconciliation/debug.
 - Treat `buttonsMask` and `encoderPressed` as authoritative current state.
 - Consider sender stale if no packet arrives for a chosen timeout (example: 3000-5000 ms).
-
-Forward-compat guidance:
-- Add a `version` field if payload schema changes are expected.
-- Keep reserved bits cleared by sender and ignored by receiver.
-
-Action mapping note:
-- Semantic action mapping (blink, shutdown, automation 1/2, etc.) should be defined in Charles separately from transport fields, then mirrored in this README once finalized.

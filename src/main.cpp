@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include <WiFi.h>
+#include <driver/gpio.h>
 #include <esp_now.h>
+#include <esp_sleep.h>
 
 #include <cstring>
 
@@ -20,6 +22,8 @@ constexpr int8_t ENCODER_TRANSITIONS_PER_DETENT = 4;
 
 constexpr uint32_t SEND_HEARTBEAT_MS = 1000;
 constexpr uint32_t BUTTON_DEBOUNCE_MS = 20;
+constexpr uint32_t DEEP_SLEEP_IDLE_MS = 60000;
+constexpr uint32_t SLEEP_WARNING_MS = 55000;
 
 struct __attribute__((packed)) EspNowMessage {
   uint32_t seq;
@@ -32,6 +36,8 @@ struct __attribute__((packed)) EspNowMessage {
 
 uint32_t gSeq = 0;
 uint32_t gLastSendMs = 0;
+uint32_t gLastActivityMs = 0;
+bool gSleepWarningSent = false;
 uint8_t gStableButtonState[BUTTON_COUNT] = {1, 1, 1, 1, 1};
 uint8_t gLastRawButtonState[BUTTON_COUNT] = {1, 1, 1, 1, 1};
 uint32_t gLastButtonChangeMs[BUTTON_COUNT] = {0};
@@ -228,11 +234,49 @@ static void sendRemoteState() {
   gLastSendMs = millis();
 }
 
+static void sendSleepWarning() {
+  EspNowMessage msg = {};
+  msg.seq = ++gSeq;
+  msg.uptimeMs = millis();
+  msg.encoderPosition = gEncoderPosition;
+  msg.encoderDelta = 0;
+  msg.buttonsMask = 0xFF;
+  msg.encoderPressed = 0;
+
+  esp_now_send(PEER_MAC, reinterpret_cast<uint8_t*>(&msg), sizeof(msg));
+  Serial.println("tx sleep warning (buttons=0xFF)");
+}
+
+static void enterDeepSleep() {
+  Serial.println("entering deep sleep (wake with GPIO 2 button)");
+  Serial.flush();
+  esp_deep_sleep_enable_gpio_wakeup(1ULL << GPIO_NUM_2,
+                                    ESP_GPIO_WAKEUP_GPIO_LOW);
+  esp_deep_sleep_start();
+}
+
+static void printWakeupReason() {
+  esp_sleep_wakeup_cause_t reason = esp_sleep_get_wakeup_cause();
+  switch (reason) {
+    case ESP_SLEEP_WAKEUP_GPIO:
+      Serial.println("Wake reason: GPIO");
+      break;
+    case ESP_SLEEP_WAKEUP_TIMER:
+      Serial.println("Wake reason: timer");
+      break;
+    default:
+      Serial.print("Wake reason: ");
+      Serial.println(static_cast<int>(reason));
+      break;
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   delay(800);
 
   Serial.println();
+  printWakeupReason();
   Serial.println("ESP-NOW remote booting...");
   if (!initEspNow()) {
     Serial.println("Setup failed. Rebooting in 3 seconds...");
@@ -241,14 +285,29 @@ void setup() {
   }
 
   initInputs();
+  gLastActivityMs = millis();
   Serial.println("Role: TX-only remote");
 }
 
 void loop() {
   bool stateChanged = updateButtonsAndEncoder();
   uint32_t now = millis();
+
+  if (stateChanged) {
+    gLastActivityMs = now;
+    gSleepWarningSent = false;
+  }
+
   if (stateChanged || (now - gLastSendMs) >= SEND_HEARTBEAT_MS) {
     sendRemoteState();
+  }
+
+  uint32_t idleMs = now - gLastActivityMs;
+  if (idleMs >= DEEP_SLEEP_IDLE_MS) {
+    enterDeepSleep();
+  } else if (!gSleepWarningSent && idleMs >= SLEEP_WARNING_MS) {
+    sendSleepWarning();
+    gSleepWarningSent = true;
   }
 
   delay(2);
