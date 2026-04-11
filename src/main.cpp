@@ -6,8 +6,8 @@
 
 #include <cstring>
 
-// Charles receiver MAC.
-static uint8_t PEER_MAC[6] = {0xB4, 0x3A, 0x45, 0x80, 0xAA, 0x5C};
+// Broadcast destination MAC for ESP-NOW.
+static uint8_t BROADCAST_MAC[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
 constexpr size_t BUTTON_COUNT = 5;
 constexpr uint8_t BUTTON_PINS[BUTTON_COUNT] = {2, 21, 22, 23, 16};
@@ -92,19 +92,19 @@ static bool initEspNow() {
   esp_now_register_send_cb(onDataSent);
 
   esp_now_peer_info_t peerInfo = {};
-  memcpy(peerInfo.peer_addr, PEER_MAC, sizeof(PEER_MAC));
+  memcpy(peerInfo.peer_addr, BROADCAST_MAC, sizeof(BROADCAST_MAC));
   peerInfo.channel = 0;
   peerInfo.encrypt = false;
 
-  if (!esp_now_is_peer_exist(PEER_MAC)) {
+  if (!esp_now_is_peer_exist(BROADCAST_MAC)) {
     if (esp_now_add_peer(&peerInfo) != ESP_OK) {
       Serial.println("Failed to add peer");
       return false;
     }
   }
 
-  Serial.print("ESP-NOW ready. Peer MAC: ");
-  printMac(PEER_MAC);
+  Serial.print("ESP-NOW ready. Destination MAC: ");
+  printMac(BROADCAST_MAC);
   Serial.println();
   return true;
 }
@@ -212,8 +212,8 @@ static void sendRemoteState() {
   msg.buttonsMask = buildButtonsMask();
   msg.encoderPressed = readEncoderPressed();
 
-  esp_err_t result =
-      esp_now_send(PEER_MAC, reinterpret_cast<uint8_t*>(&msg), sizeof(msg));
+  esp_err_t result = esp_now_send(
+      BROADCAST_MAC, reinterpret_cast<uint8_t*>(&msg), sizeof(msg));
   if (result != ESP_OK) {
     Serial.print("esp_now_send error: ");
     Serial.println(result);
@@ -240,11 +240,11 @@ static void sendSleepWarning() {
   msg.uptimeMs = millis();
   msg.encoderPosition = gEncoderPosition;
   msg.encoderDelta = 0;
-  msg.buttonsMask = 0xFF;
+  msg.buttonsMask = (1u << 5);  // bit 5 = sleep warning virtual button
   msg.encoderPressed = 0;
 
-  esp_now_send(PEER_MAC, reinterpret_cast<uint8_t*>(&msg), sizeof(msg));
-  Serial.println("tx sleep warning (buttons=0xFF)");
+  esp_now_send(BROADCAST_MAC, reinterpret_cast<uint8_t*>(&msg), sizeof(msg));
+  Serial.println("tx sleep warning (buttons bit 5)");
 }
 
 static void enterDeepSleep() {

@@ -29,14 +29,14 @@ Wire format:
 - Endianness: little-endian (ESP32 native)
 - Alignment: packed (no padding bytes)
 - Total payload size: 16 bytes
-- Transport: ESP-NOW unencrypted unicast
+- Transport: ESP-NOW unencrypted broadcast (FF:FF:FF:FF:FF:FF)
 - Send policy: on state change, plus heartbeat every 1000 ms
-- Sleep warning: a packet with `buttonsMask=0xFF` is sent 5 seconds before deep sleep
+- Sleep warning: a packet with `buttonsMask` bit 5 set (`0x20`) is sent 5 seconds before deep sleep
 
 ## Power management
 
 Daryl enters deep sleep after 60 seconds of no button press or encoder movement.
-A sleep-warning packet (`buttonsMask=0xFF`) is sent at 55 seconds idle.
+A sleep-warning packet (`buttonsMask` bit 5 = `0x20`) is sent at 55 seconds idle.
 Only the GPIO 2 button (bit 0) wakes from deep sleep; the chip reboots on wake.
 
 Payload layout (`EspNowMessage`):
@@ -56,7 +56,8 @@ Payload layout (`EspNowMessage`):
 - Bit 2: button on GPIO 22
 - Bit 3: button on GPIO 23
 - Bit 4: button on GPIO 16
-- Bits 5-7: always 0
+- Bit 5: sleep warning (virtual — not a physical button)
+- Bits 6-7: always 0
 
 Receiver contract for Charles:
 - Reject packets where `len != 16`.
